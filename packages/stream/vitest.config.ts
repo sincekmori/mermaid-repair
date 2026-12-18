@@ -12,8 +12,8 @@ export default defineConfig({
 			{
 				// The package as it is published, bundled for a browser and run in each engine.
 				// `mermaid-stream` and `mermaid-repair` are dist here, as they are without `tsconfigPaths`.
-				// Vite finds what mermaid-repair imports only once it runs, and would reload the tests then.
-				optimizeDeps: { include: ["mermaid-repair > mdast-util-from-markdown"] },
+				// Vite's cache of dependencies does not know when dist changes: they are found anew on each run.
+				optimizeDeps: { force: true },
 				test: {
 					name: "browser",
 					include: ["test/browser/*.test.ts"],

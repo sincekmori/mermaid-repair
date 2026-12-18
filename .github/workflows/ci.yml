@@ -51,6 +51,6 @@ jobs:
         run: pnpm browsers --with-deps
 
       # The packages as they are published, bundled for a browser by Vite and run
-      # in the engines of Chrome, Firefox and Safari.
+      # in the engines of Chrome, Firefox and Safari. They were built above.
       - name: Test in browsers
-        run: pnpm test:browser
+        run: pnpm exec turbo run test:browser

@@ -68,10 +68,11 @@ function svgOf(drawing: unknown): string {
 
 /**
  * Whether a drawing of a text that is still being written says something:
- * it does from its second part on, and Mermaid names each part (`data-id`).
+ * it does from its second part on, and Mermaid names each part (`data-id`),
+ * on every element that the part is drawn with.
  */
 function saysSomething(svg: string): boolean {
-	return svg.split(" data-id=").length > 2;
+	return new Set(svg.match(/ data-id="[^"]*"/gu)).size > 1;
 }
 
 /** A promise kept after `ms`, or at once for no time. */
@@ -101,7 +102,7 @@ function streamDiagram<T>(options: StreamOptions<T>): {
 	const state: {
 		/** The latest text that is not drawn yet. */
 		latest: string | undefined;
-		/** Whether a drawing of the text being written is under way. */
+		/** Whether drawings of the text being written are under way, one after another. */
 		busy: boolean;
 		/** Whether no more drawings of the text being written are shown: it is finished, or stopped. */
 		written: boolean;
@@ -109,8 +110,6 @@ function streamDiagram<T>(options: StreamOptions<T>): {
 		/** The drawing on show, and since when. */
 		shown: T | undefined;
 		shownAt: number;
-		/** The next drawing of the text being written, once the one on show has been looked at. */
-		next: ReturnType<typeof setTimeout> | undefined;
 	} = {
 		latest: undefined,
 		busy: false,
@@ -118,7 +117,6 @@ function streamDiagram<T>(options: StreamOptions<T>): {
 		stopped: false,
 		shown: undefined,
 		shownAt: Number.NEGATIVE_INFINITY,
-		next: undefined,
 	};
 
 	const put = (drawing: T): void => {
@@ -128,55 +126,45 @@ function streamDiagram<T>(options: StreamOptions<T>): {
 		show(drawing, before);
 	};
 
-	// A drawing of the text being written, shown if it says something; `then` plans the next.
-	const draw = async (source: string, then: () => void): Promise<void> => {
+	/** The repair of a text being written, or nothing where the caller's own repair rejects. */
+	const sketch = async (source: string): Promise<DiagramRepair<T> | undefined> => {
+		try {
+			return await repair(source, true);
+		} catch {
+			return undefined;
+		}
+	};
+
+	// A drawing of the latest text once the one on show has been looked at, shown if it says
+	// something, and the next one while there is more.
+	const draw = async (): Promise<void> => {
 		state.busy = true;
 		try {
-			const repaired = await repair(source, true);
-			if (!state.written && repaired.ok && saysSomething(svg(repaired.drawing))) {
+			await after(state.shownAt + pause - performance.now());
+			const source = state.latest;
+			state.latest = undefined;
+			const repaired = source === undefined || state.written ? undefined : await sketch(source);
+			if (!state.written && repaired?.ok === true && saysSomething(svg(repaired.drawing))) {
 				put(repaired.drawing);
 			}
-		} catch {
-			// Nothing to show yet, as for a text that cannot be drawn.
 		} finally {
 			state.busy = false;
-			then();
 		}
-	};
-
-	// The next drawing, where there is more to draw and no drawing under way.
-	const plan = (): void => {
-		if (state.latest === undefined || state.busy || state.written || state.next !== undefined) {
-			return;
+		if (state.latest !== undefined && !state.written) {
+			await draw();
 		}
-		state.next = setTimeout(
-			() => {
-				state.next = undefined;
-				const source = state.latest;
-				state.latest = undefined;
-				if (source !== undefined) {
-					// oxlint-disable-next-line no-void -- the drawing goes on by itself, and throws nothing
-					void draw(source, plan);
-				}
-			},
-			Math.max(0, state.shownAt + pause - performance.now()),
-		);
-	};
-
-	const end = (): void => {
-		state.written = true;
-		state.latest = undefined;
-		clearTimeout(state.next);
-		state.next = undefined;
 	};
 
 	return {
 		write(source): void {
 			state.latest = source;
-			plan();
+			if (!state.busy && !state.written) {
+				// oxlint-disable-next-line no-void -- the drawings go on by themselves, and what `show` throws is the caller's
+				void draw();
+			}
 		},
 		async finish(source): Promise<DiagramRepair<T>> {
-			end();
+			state.written = true;
 			const repaired = await repair(source, false);
 			if (repaired.ok && !state.stopped) {
 				// The drawing before it is left to play first.
@@ -189,7 +177,7 @@ function streamDiagram<T>(options: StreamOptions<T>): {
 		},
 		stop(): void {
 			state.stopped = true;
-			end();
+			state.written = true;
 		},
 	};
 }
