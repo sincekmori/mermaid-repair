@@ -6,6 +6,7 @@
 // handed back: nothing has to be drawn a second time to be shown.
 
 import { type Complaint, mend } from "./mend.ts";
+import { closed, isLeftOpen, wholeLines } from "./unfinished.ts";
 
 /**
  * What is used of Mermaid, which the caller brings: the object `createMermaid()`
@@ -34,6 +35,16 @@ interface RenderOptions<Rendered> {
 interface DrawOptions<Drawing> {
 	mermaid: Pick<MermaidLike, "detectType">;
 	draw: Draw<Drawing>;
+}
+
+/** Repairing a diagram that is still being written. */
+interface Unfinished {
+	/**
+	 * The source is not written to its end yet. A last line without its line
+	 * end is left out, and so is a block that has only just been opened; the
+	 * blocks the text is still in are closed.
+	 */
+	unfinished?: boolean;
 }
 
 /** A diagram Mermaid drew, as it was given or repaired. */
@@ -105,21 +116,25 @@ function drawingWith<Drawing>(
 /**
  * Repair a diagram: draw its source, the lines Mermaid would misread mended,
  * and mend what Mermaid complains of until it is drawn or nothing is left to
- * mend. The drawing is handed back with the source it was made from.
+ * mend. The drawing is handed back with the source it was made from. Of a
+ * source that is `unfinished`, what there is of it is drawn.
  */
 async function repairDiagram<Rendered>(
 	source: string,
-	options: RenderOptions<Rendered>,
+	options: RenderOptions<Rendered> & Unfinished,
 ): Promise<DiagramRepair<Rendered>>;
 async function repairDiagram<Drawing>(
 	source: string,
-	options: DrawOptions<Drawing>,
+	options: DrawOptions<Drawing> & Unfinished,
 ): Promise<DiagramRepair<Drawing>>;
 async function repairDiagram<Drawing>(
 	source: string,
-	options: RenderOptions<Drawing> | DrawOptions<Drawing>,
+	options: (RenderOptions<Drawing> | DrawOptions<Drawing>) & Unfinished,
 ): Promise<DiagramRepair<Drawing>> {
 	const draw = drawingWith(options);
+	const unfinished = options.unfinished === true;
+	// What there is to draw: of a source still being written, its whole lines.
+	const given = unfinished ? wholeLines(source) : source;
 	/** What drawing each text threw. */
 	const refused = new Map<string, unknown>();
 	const drawn = async (text: string): Promise<DrawnDiagram<Drawing> | undefined> => {
@@ -131,17 +146,30 @@ async function repairDiagram<Drawing>(
 		}
 	};
 	try {
-		const kind = options.mermaid.detectType(source);
-		let text = mend(source, kind);
+		const kind = options.mermaid.detectType(given);
+		let text = mend(given, kind);
 		// Where the first text is not the source as it was given, that one is drawn last.
-		const rounds = text === source ? ROUNDS : ROUNDS - 1;
+		const rounds = text === given ? ROUNDS : ROUNDS - 1;
+		// The blocks left open are closed once: Mermaid names all of them at once.
+		let open = unfinished;
 		while (!refused.has(text) && refused.size < rounds) {
 			// oxlint-disable-next-line no-await-in-loop -- what is mended next is what this drawing complains of
 			const diagram = await drawn(text);
 			if (diagram) {
 				return diagram;
 			}
-			text = mend(text, kind, complaintsIn(refused.get(text)));
+			const complaints = complaintsIn(refused.get(text));
+			const leftOpen = complaints.filter((complaint) => isLeftOpen(complaint));
+			if (open && leftOpen.length > 0) {
+				text = closed(text, leftOpen);
+				open = false;
+			}
+			// A block left open is no slip of a text: its line is not mended for it.
+			text = mend(
+				text,
+				kind,
+				complaints.filter((complaint) => !isLeftOpen(complaint)),
+			);
 		}
 	} catch (error) {
 		// Mermaid does not know what kind of diagram this is.
@@ -149,8 +177,8 @@ async function repairDiagram<Drawing>(
 	}
 	// What Mermaid would misread was mended before anything was drawn. Where
 	// that led nowhere, the source as it was given may still draw.
-	const asGiven = refused.has(source) ? undefined : await drawn(source);
-	return asGiven ?? { ok: false, source, changed: false, error: refused.get(source) };
+	const asGiven = refused.has(given) ? undefined : await drawn(given);
+	return asGiven ?? { ok: false, source, changed: false, error: refused.get(given) };
 }
 
 export { repairDiagram };
@@ -162,4 +190,5 @@ export type {
 	MermaidLike,
 	RefusedDiagram,
 	RenderOptions,
+	Unfinished,
 };

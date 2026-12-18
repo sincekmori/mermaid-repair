@@ -154,6 +154,24 @@ withFence("flowchart TD\n\tA --> B"); // "```mermaid\nflowchart TD\n\tA --> B"
 withFence("A flowchart has boxes."); // "A flowchart has boxes."
 ````
 
+A diagram that is still being written is drawn as far as it goes with `unfinished: true`.
+
+```ts
+const repair = await repairDiagram(source, { mermaid, unfinished: true });
+```
+
+- Only whole lines are drawn: a last line without its line end may be half a line, and is left out.
+- The blocks the text is still in are closed, the one opened last first: a subgraph, a `loop` or an `alt`, the body of a class, a namespace, a composite state.
+  A block whose line ends with `{` is closed with `}`, any other with `end`, and the closers end as the lines of the text do.
+  Mermaid's error says which blocks are open, so a diagram with an open block takes one drawing more.
+- A block opened in the last line has nothing in it yet, and is left out with the empty lines after it.
+- The slips in the lines are repaired as always, in the same drawing that closes the blocks.
+
+`source` is what was drawn: the whole lines, repaired and closed.
+`ok: false` means that there is nothing to draw yet.
+A note or a quoted text that runs over several lines is not closed, and neither is front matter: the diagram waits for the model to close them.
+`repairMarkdown` does not take the option.
+
 ## What is repaired
 
 Each diff is a diagram as a model wrote it, and as mermaid-repair hands it back.
@@ -251,8 +269,10 @@ Lines of that shape are mended before anything is drawn.
 
 What is not repaired:
 
-- What a diagram says, as opposed to how its texts are written: a missing `end`, an arrow to nowhere, a keyword Mermaid does not know. Such a diagram comes back with `ok: false`, as it was given.
-- Diagrams of other kinds, such as class, state or ER diagrams. They are drawn once and come back as they are.
+- What a diagram says, as opposed to how its texts are written: an arrow to nowhere, a keyword Mermaid does not know, a missing `end` in a diagram that is written to its end.
+  Such a diagram comes back with `ok: false`, as it was given.
+- The texts of diagrams of other kinds, such as class, state or ER diagrams.
+  They are drawn once and come back as they are, unless `unfinished` closes their blocks.
 
 ## Development
 

@@ -10,6 +10,7 @@ export type {
 	MermaidLike,
 	RefusedDiagram,
 	RenderOptions,
+	Unfinished,
 } from "./diagram.ts";
 export { repairMarkdown, withFence } from "./markdown.ts";
 export type { MarkdownRepair, RepairOptions } from "./markdown.ts";

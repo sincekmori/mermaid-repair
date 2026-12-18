@@ -11,6 +11,8 @@
 /** A place in a source that Mermaid complained of: one of the `diagnostics` of the error it throws. */
 interface Complaint {
 	range: { start: number };
+	/** Mermaid's name for what is wrong there. */
+	code?: string;
 }
 
 /**
