@@ -7,8 +7,8 @@ export default defineConfig({
 			{ test: { name: "node", include: ["test/*.test.ts"] } },
 			{
 				// The package as it is published, bundled for a browser and run in each engine.
-				// `mermaid-repair` is dist here: Vite does not follow the `paths` of tsconfig.json,
-				// which give src only to the type checker.
+				// `mermaid-repair` is dist here: Vite does not follow the `paths` of tsconfig.json
+				// unless asked to, and they give src only to the type checker.
 				test: {
 					name: "browser",
 					include: ["test/browser/*.test.ts"],

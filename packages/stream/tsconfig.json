@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The types of both packages are those of their src, which need no build.
+    // The browser tests import this package as it is published, from dist.
+    "paths": {
+      "mermaid-repair": ["../repair/src/index.ts"],
+      "mermaid-stream": ["./src/index.ts"]
+    }
+  },
+  "include": ["src", "test", "*.config.ts"]
+}

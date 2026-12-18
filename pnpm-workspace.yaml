@@ -1,3 +1,6 @@
+packages:
+  - "packages/*"
+
 # pnpm waits a day before it takes a new release (minimumReleaseAge). These two
 # releases are taken before that, as asked on 2026-12-18 for TypeScript 7.1.
 # Remove the exclusions once both are a day old: after 2026-12-18T23:25Z.

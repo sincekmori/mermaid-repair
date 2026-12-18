@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // The browser tests import the package as it is published, from dist; its types are those of src, which need no build.
+    "paths": { "mermaid-repair": ["./src/index.ts"] }
+  },
+  "include": ["src", "test", "*.config.ts"]
+}

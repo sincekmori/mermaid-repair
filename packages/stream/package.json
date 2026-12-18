@@ -1,0 +1,61 @@
+{
+  "name": "mermaid-stream",
+  "version": "0.1.0",
+  "description": "Shows a Mermaid diagram that a model is still writing, growing as it is written, without flicker.",
+  "keywords": [
+    "animation",
+    "diagram",
+    "llm",
+    "mermaid",
+    "streaming",
+    "svg"
+  ],
+  "homepage": "https://github.com/sincekmori/mermaid-utils/tree/main/packages/stream#readme",
+  "bugs": {
+    "url": "https://github.com/sincekmori/mermaid-utils/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sincekmori/mermaid-utils.git",
+    "directory": "packages/stream"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run --project node",
+    "test:browser": "vitest run --project browser",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm --workspace-root build"
+  },
+  "dependencies": {
+    "mermaid-repair": "workspace:^"
+  },
+  "devDependencies": {
+    "mermaid": "^13.0.0"
+  },
+  "peerDependencies": {
+    "mermaid": "^13.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mermaid": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -6,6 +6,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Turborepo
+.turbo/
+
 # Test / coverage
 coverage/
 .vitest/
@@ -24,3 +27,4 @@ npm-debug.log*
 # Editor / OS
 .DS_Store
 *.tgz
+

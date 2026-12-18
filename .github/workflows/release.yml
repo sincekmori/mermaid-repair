@@ -11,7 +11,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # The npm trusted publisher of mermaid-repair names this workflow and the
+    # The npm trusted publisher of each package names this workflow and the
     # `release` environment, and npm has no other way to tell the jobs of a
     # workflow apart: running in the environment is what lets this job, and
     # no other, publish.
@@ -25,9 +25,8 @@ jobs:
         with:
           persist-credentials: false
 
+      # The pnpm of devEngines.packageManager in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12 # the newest 12.x; locally any pnpm that satisfies engines.pnpm runs as it is
 
       # No registry-url: setup-node would then write an .npmrc whose auth token
       # is the empty NODE_AUTH_TOKEN, and pnpm would send that instead of the
