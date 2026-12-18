@@ -1,5 +1,12 @@
 # mermaid-repair
 
+## 0.2.1
+
+### Patch Changes
+
+- 994b5f7: The README says to drop the last line of a diagram that a Markdown renderer ends with a line end of its own, such as react-markdown.
+  The package now lives in the mermaid-utils repository, next to mermaid-stream.
+
 ## 0.2.0
 
 ### Minor Changes
