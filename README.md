@@ -156,19 +156,93 @@ withFence("A flowchart has boxes."); // "A flowchart has boxes."
 
 ## What is repaired
 
-| In                 | The slip                                      | As the model wrote it                  | Repaired                                     |
-| :----------------- | :-------------------------------------------- | :------------------------------------- | :------------------------------------------- |
-| A flowchart        | Brackets in the text of a box or on an arrow. | `A[Receive order (web)]`               | `A["Receive order (web)"]`                   |
-|                    | Brackets in the title of a subgraph.          | `subgraph Back office (night shift)`   | `subgraph "Back office (night shift)"`       |
-| A sequence diagram | A time or a semicolon in a message.           | `S-->>U: Closed at 10:30; see the log` | `S-->>U: Closed at 10#58;30#59; see the log` |
-|                    | A `#` in a message.                           | `Ann->>Ben: Reopen ticket #42 please`  | `Ann->>Ben: Reopen ticket #35;42 please`     |
-|                    | A message that goes on in the next line.      | Two lines.                             | One line, joined by `<br>`.                  |
-| A timeline         | A time of day.                                | `09:30 : Kickoff`                      | `09#58;30 : Kickoff`                         |
-| An XY chart        | Texts without their quotes.                   | `x-axis [Q1 (est), Q2, Q3]`            | `x-axis ["Q1 (est)", "Q2", "Q3"]`            |
-| A quadrant chart   | Texts without their quotes.                   | `Blog (weekly): [0.3, 0.6]`            | `"Blog (weekly)": [0.3, 0.6]`                |
-| A mindmap          | Brackets in a text.                           | `Budget (2027)`                        | `Budget #40;2027#41;`                        |
-| A Gantt chart      | A colon in the name of a task.                | `Phase 1: design :a1, 2027-01-04, 5d`  | `Phase 1#58; design :a1, 2027-01-04, 5d`     |
+Each diff is a diagram as a model wrote it, and as mermaid-repair hands it back.
 
+A flowchart, with brackets in the text of a box, on an arrow and in the title of a subgraph:
+
+```diff
+ flowchart TD
+-    A[Receive order (web)] --> B{In stock?}
+-    B -->|yes (ship today)| C[Pack and ship]
++    A["Receive order (web)"] --> B{"In stock?"}
++    B -->|"yes (ship today)"| C["Pack and ship"]
+     B -->|no| D[Email the customer]
+-    subgraph Back office (night shift)
++    subgraph "Back office (night shift)"
+         C --> E[Load van]
+     end
+```
+
+A sequence diagram, with a time, a semicolon and a `#` in its messages, and a message that goes on in the next line:
+
+```diff
+ sequenceDiagram
+-    Ann->>Ben: Closed at 10:30; see the log
+-    Ben->>Ann: Reopen ticket #42 please
+-    Ann->>Ben: Please check the invoice
+-        The total looks wrong.
++    Ann->>Ben: Closed at 10#58;30#59; see the log
++    Ben->>Ann: Reopen ticket #35;42 please
++    Ann->>Ben: Please check the invoice<br>The total looks wrong.
+```
+
+A timeline, with times of day:
+
+```diff
+ timeline
+     title Day one
+-    09:30 : Kickoff
+-    13:00 : Review
++    09#58;30 : Kickoff
++    13#58;00 : Review
+```
+
+An XY chart, with texts that lack their quotes:
+
+```diff
+ xychart-beta
+-    title Sales (2027)
+-    x-axis [Q1 (est), Q2, Q3]
+-    y-axis Revenue (k$) 0 --> 100
++    title "Sales (2027)"
++    x-axis ["Q1 (est)", "Q2", "Q3"]
++    y-axis "Revenue (k$)" 0 --> 100
+     bar [20, 45, 70]
+```
+
+A quadrant chart, with a point whose name lacks its quotes:
+
+```diff
+ quadrantChart
+     x-axis Low effort --> High effort
+     y-axis Low reach --> High reach
+-    Blog (weekly): [0.3, 0.6]
++    "Blog (weekly)": [0.3, 0.6]
+```
+
+A mindmap, with brackets in its texts:
+
+```diff
+ mindmap
+     root((Launch))
+-        Budget (2027)
++        Budget #40;2027#41;
+         Risks
+-            Supplier [late]
++            Supplier #91;late#93;
+```
+
+A Gantt chart, with a colon in the name of a task:
+
+```diff
+ gantt
+     dateFormat YYYY-MM-DD
+-    Phase 1: design :a1, 2027-01-04, 5d
++    Phase 1#58; design :a1, 2027-01-04, 5d
+     Build :after a1, 10d
+```
+
+Where Mermaid takes no quotes, a character is written as its code, such as `#58;` for a colon, and Mermaid draws the character itself.
 Mermaid refuses most of these with an error that names the lines, and only those lines are rewritten.
 Where one repair uncovers the next slip, the diagram is drawn again, until it draws or nothing is left to mend.
 
