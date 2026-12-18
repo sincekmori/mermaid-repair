@@ -18,9 +18,20 @@ import { contentOf } from "./mend.ts";
  * A text that is a diagram's source and nothing else, without the fence that
  * would say so: models leave it out at times, when a diagram is all that was
  * asked for. Every line below the first is indented — prose would not be.
+ * What may stand above the first line is left out of it: see `PREAMBLE`.
  */
 const BARE_DIAGRAM =
 	/^(?:(?:graph|flowchart) +(?:TB|TD|BT|RL|LR)\b.*|(?:sequence|class|state|er)Diagram(?:-v2)?|quadrantChart|gantt|mindmap|timeline|journey|gitGraph:?|pie(?: showData)?(?: title .*)?|xychart(?:-beta)?(?: horizontal)?) *\r?\n(?:[ \t].*(?:\r?\n|$)|\r?\n)*$/u;
+
+/**
+ * What may stand above a diagram's first line and say how it is drawn: front
+ * matter between two `---` lines, then lines of `%%`, such as a directive
+ * `%%{init: …}%%` or a comment, and empty lines. Front matter that is not
+ * closed yet says nothing: the text is not known to be a diagram before its
+ * first line comes.
+ */
+const PREAMBLE =
+	/^(?:---[ \t]*\r?\n(?:(?!---[ \t]*\r?\n).*\r?\n)*---[ \t]*\r?\n)?(?:%%.*\r?\n|[ \t]*\r?\n)*/u;
 
 /** The line end of a text: Windows's, or the one of everywhere else. */
 function lineEndOf(text: string): string {
@@ -32,7 +43,7 @@ function lineEndOf(text: string): string {
  * end of the text, so this holds for a text that is still being written, too.
  */
 function withFence(text: string): string {
-	const bare = BARE_DIAGRAM.test(text) && !text.includes("```");
+	const bare = BARE_DIAGRAM.test(text.replace(PREAMBLE, "")) && !text.includes("```");
 	return bare ? `\`\`\`mermaid${lineEndOf(text)}${text}` : text;
 }
 

@@ -77,6 +77,20 @@ describe("the fence a diagram may lack", () => {
 	});
 
 	it.for([
+		["front matter", "---\nconfig:\n  theme: forest\n---\nflowchart TD\n\tA"],
+		["a directive", "%%{init: {'theme': 'forest'}}%%\nflowchart TD\n\tA"],
+		[
+			"front matter, a comment and an empty line",
+			"---\ntitle: Steps\n---\n%% steps\n\nflowchart TD\n\tA",
+		],
+	])("is given to a diagram with %s above its first line", ([, source]) => {
+		expect(withFence(source)).toBe(`\`\`\`mermaid\n${source}`);
+	});
+
+	it.for([
+		["front matter that is not closed yet", "---\nconfig:\n  theme: forest\n"],
+		["front matter whose diagram has not begun yet", "---\nconfig:\n  theme: forest\n---\n"],
+		["front matter above prose", "---\ntitle: Plan\n---\nThe plan has two steps.\n"],
 		["prose", "A flowchart shows the steps.\nIt has two of them."],
 		["prose below a line that could begin a diagram", "flowchart TD\nis how a flowchart begins."],
 		["a first line alone", "flowchart TD"],

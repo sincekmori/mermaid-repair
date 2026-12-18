@@ -117,6 +117,7 @@ To show the text, show `diagrams[i].drawing` for its Mermaid block number `i`: t
 
 Models leave the fence out at times, when a diagram is all that was asked for.
 A text that is nothing but a diagram's source gets its fence, if Mermaid draws it.
+Front matter, directives such as `%%{init: …}%%`, comments and empty lines may stand above the diagram's first line.
 
 `repairMarkdown` takes the options of `repairDiagram`, `draw` included.
 
