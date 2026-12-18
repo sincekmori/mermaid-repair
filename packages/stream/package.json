@@ -1,6 +1,6 @@
 {
   "name": "mermaid-stream",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows a Mermaid diagram that a model is still writing, growing as it is written, without flicker.",
   "keywords": [
     "animation",
