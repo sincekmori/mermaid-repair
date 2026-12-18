@@ -1,0 +1,82 @@
+{
+  "name": "mermaid-repair",
+  "version": "0.1.0",
+  "description": "Repairs the syntax slips LLMs make in Mermaid diagrams, without calling the model again.",
+  "keywords": [
+    "diagram",
+    "llm",
+    "markdown",
+    "mermaid",
+    "repair",
+    "syntax"
+  ],
+  "homepage": "https://github.com/sincekmori/mermaid-repair#readme",
+  "bugs": {
+    "url": "https://github.com/sincekmori/mermaid-repair/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sincekmori/mermaid-repair.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project node",
+    "test:browser": "pnpm build && vitest run --project browser",
+    "browsers": "playwright install chromium firefox webkit",
+    "lint": "oxlint --type-aware",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "release": "changeset publish",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "^2.1.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
+    "@changesets/cli": "^3.2.0",
+    "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "mermaid": "^13.0.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "playwright": "^1.66.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "mermaid": "^13.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mermaid": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12"
+  }
+}

@@ -1,0 +1,201 @@
+# mermaid-repair
+
+Repairs the syntax slips LLMs make in [Mermaid](https://mermaid.js.org) diagrams, without calling the model again.
+
+```
+a model's diagram ──▶ mermaid-repair ──your Mermaid──▶ a source that draws, and its drawing
+```
+
+You hand it a diagram's source, or a whole Markdown reply, together with the Mermaid your app already loads.
+It hands back the source as Mermaid draws it, and the drawing that showed so.
+
+## Why
+
+A model that writes Mermaid gets the diagram right and its punctuation wrong.
+It writes `A[Receive order (web)]`, and Mermaid refuses the whole flowchart for the bracket in the text.
+It writes `09:30 : Kickoff` in a timeline, and the colon of the time is one colon too many.
+Asking the model again costs a round trip, and may bring the same slip back.
+
+Nearly all of these slips are one slip: a text holds a character that means something to Mermaid, and stands there without the quotes or the character code it needs.
+That is repaired without a model.
+
+- **No model call.** A repair is a few string operations around the drawing you were going to make anyway.
+- **Mermaid is the judge.** A source counts as repaired only once Mermaid has drawn it, so what comes back as drawn was drawn.
+- **Nothing is drawn twice.** The drawing that showed a source is sound comes back with it, yours to show. A sound diagram is drawn once, and one with a slip usually twice.
+- **Only how texts are written is repaired.** Boxes and arrows are not guessed at. A diagram Mermaid reads as it was meant comes back as it was given, and so does everything in a reply that is no diagram.
+- **Your Mermaid.** Mermaid is not bundled: you pass in the one you have. The same code runs in Node and in browsers.
+
+## Install
+
+```sh
+npm install mermaid-repair
+```
+
+Mermaid is yours to bring: installed from npm, or loaded from a CDN.
+Only the latest major version of Mermaid is supported, which is 13 today, and `peerDependencies` names it.
+A release that moves to a new major version of Mermaid drops the one before.
+
+It runs in Node.js 24 or later.
+In a browser it needs ES2023 and lookbehind in regular expressions, which Chrome and Edge 110, Firefox 115 and Safari 16.4 (on iOS too) or later have.
+Mermaid has requirements of its own as well.
+The package ships ES modules with types, which Node.js loads with `require` as well as with `import`.
+
+## Usage
+
+### A diagram
+
+```ts
+import mermaid from "mermaid";
+import { repairDiagram } from "mermaid-repair";
+
+const repair = await repairDiagram("flowchart TD\n\tA[Receive order (web)] --> B[Pack]", {
+  mermaid,
+});
+
+if (repair.ok) {
+  repair.source; // 'flowchart TD\n\tA["Receive order (web)"] --> B["Pack"]'
+  repair.changed; // true
+  element.innerHTML = repair.drawing.svg; // what mermaid.render() returned for that source
+} else {
+  repair.error; // what Mermaid threw for the source as it was given
+}
+```
+
+`mermaid` is the default export of Mermaid, or an instance from `createMermaid()`.
+
+|           | `ok: true`                                   | `ok: false`                             |
+| :-------- | :------------------------------------------- | :-------------------------------------- |
+| `source`  | The source that was drawn.                   | The source as it was given.             |
+| `changed` | Whether `source` differs from the one given. | `false`.                                |
+| `drawing` | What drawing `source` returned.              |                                         |
+| `error`   |                                              | What drawing the source as given threw. |
+
+A text that is no diagram at all comes back with `ok: false` and Mermaid's error for it, and nothing is drawn.
+The promise does not reject for a diagram that cannot be drawn.
+
+### Your own drawing
+
+Without `draw`, a source is drawn with `mermaid.render(id, source)`.
+The id is made from the source, so the same source gives the same drawing.
+
+Pass `draw` to draw another way: under an id of your own, in a worker, with a timeout, as more than one picture.
+It takes a source and returns what you want back as `drawing`.
+For a source that cannot be drawn it throws what Mermaid throws, whose `diagnostics` say which lines to mend.
+
+```ts
+const repair = await repairDiagram(source, {
+  mermaid,
+  draw: async (text) => {
+    const { svg } = await mermaid.render(`diagram-${crypto.randomUUID()}`, text);
+    return svg;
+  },
+});
+
+if (repair.ok) {
+  element.innerHTML = repair.drawing; // the string `draw` returned
+}
+```
+
+`draw` is called once for each text that is tried: once or twice as a rule, and eight times at most.
+With `draw`, all that is used of `mermaid` is `detectType`.
+
+### The diagrams of a Markdown text
+
+```ts
+import mermaid from "mermaid";
+import { repairMarkdown } from "mermaid-repair";
+
+const { markdown, diagrams } = await repairMarkdown(reply, { mermaid });
+```
+
+`markdown` is the text with every Mermaid code block written as it was drawn.
+Nothing else of it changes: not its prose, not its other code, not the margin of a list or a quote that a diagram stands in.
+A diagram that cannot be drawn stays as it is.
+
+`diagrams` holds what became of each diagram, as `repairDiagram` hands it back, in the order they stand in the text.
+To show the text, show `diagrams[i].drawing` for its Mermaid block number `i`: there is nothing to draw again.
+
+Models leave the fence out at times, when a diagram is all that was asked for.
+A text that is nothing but a diagram's source gets its fence, if Mermaid draws it.
+
+`repairMarkdown` takes the options of `repairDiagram`, `draw` included.
+
+### Keeping what was drawn
+
+A text is often repaired more than once: while it is still being written, or each time it is shown.
+Pass `repair` to decide how each diagram is repaired, and keep what you have.
+
+```ts
+import mermaid, { type RenderResult } from "mermaid";
+import { type DiagramRepair, repairDiagram, repairMarkdown } from "mermaid-repair";
+
+const kept = new Map<string, Promise<DiagramRepair<RenderResult>>>();
+
+function repair(source: string): Promise<DiagramRepair<RenderResult>> {
+  const diagram = kept.get(source) ?? repairDiagram(source, { mermaid });
+  kept.set(source, diagram);
+  return diagram;
+}
+
+const { markdown, diagrams } = await repairMarkdown(reply, { repair });
+```
+
+`repair` is also the place to load Mermaid only once a text has a diagram: it is not called for a text without one.
+
+### A text that is still being written
+
+`withFence(text)` is the text with the opening fence it may lack, for showing a reply before it is complete.
+`repairMarkdown` calls it itself.
+
+````ts
+import { withFence } from "mermaid-repair";
+
+withFence("flowchart TD\n\tA --> B"); // "```mermaid\nflowchart TD\n\tA --> B"
+withFence("A flowchart has boxes."); // "A flowchart has boxes."
+````
+
+## What is repaired
+
+| In                 | The slip                                      | As the model wrote it                  | Repaired                                     |
+| :----------------- | :-------------------------------------------- | :------------------------------------- | :------------------------------------------- |
+| A flowchart        | Brackets in the text of a box or on an arrow. | `A[Receive order (web)]`               | `A["Receive order (web)"]`                   |
+|                    | Brackets in the title of a subgraph.          | `subgraph Back office (night shift)`   | `subgraph "Back office (night shift)"`       |
+| A sequence diagram | A time or a semicolon in a message.           | `S-->>U: Closed at 10:30; see the log` | `S-->>U: Closed at 10#58;30#59; see the log` |
+|                    | A `#` in a message.                           | `Ann->>Ben: Reopen ticket #42 please`  | `Ann->>Ben: Reopen ticket #35;42 please`     |
+|                    | A message that goes on in the next line.      | Two lines.                             | One line, joined by `<br>`.                  |
+| A timeline         | A time of day.                                | `09:30 : Kickoff`                      | `09#58;30 : Kickoff`                         |
+| An XY chart        | Texts without their quotes.                   | `x-axis [Q1 (est), Q2, Q3]`            | `x-axis ["Q1 (est)", "Q2", "Q3"]`            |
+| A quadrant chart   | Texts without their quotes.                   | `Blog (weekly): [0.3, 0.6]`            | `"Blog (weekly)": [0.3, 0.6]`                |
+| A mindmap          | Brackets in a text.                           | `Budget (2027)`                        | `Budget #40;2027#41;`                        |
+| A Gantt chart      | A colon in the name of a task.                | `Phase 1: design :a1, 2027-01-04, 5d`  | `Phase 1#58; design :a1, 2027-01-04, 5d`     |
+
+Mermaid refuses most of these with an error that names the lines, and only those lines are rewritten.
+Where one repair uncovers the next slip, the diagram is drawn again, until it draws or nothing is left to mend.
+
+Three of them Mermaid draws without a word, with a part of the text missing: the brackets in a mindmap, the colon in a Gantt task, the `#` in a message.
+Lines of that shape are mended before anything is drawn.
+
+What is not repaired:
+
+- What a diagram says, as opposed to how its texts are written: a missing `end`, an arrow to nowhere, a keyword Mermaid does not know. Such a diagram comes back with `ok: false`, as it was given.
+- Diagrams of other kinds, such as class, state or ER diagrams. They are drawn once and come back as they are.
+
+## Development
+
+```sh
+pnpm install
+pnpm build          # tsdown (incl. publint + attw)
+pnpm test           # vitest, in Node
+pnpm test:browser   # the built package, bundled by Vite, in Chromium, Firefox and WebKit
+pnpm typecheck      # tsc --noEmit
+pnpm lint           # oxlint --type-aware
+pnpm format         # oxfmt --write .
+```
+
+`pnpm test:browser` needs the browsers of Playwright, which `pnpm browsers` downloads once.
+
+Versioning and publishing use [Changesets](https://github.com/changesets/changesets): `pnpm changeset` describes a change, and merging to `main` opens a Version Packages PR that publishes to npm when merged.
+
+## License
+
+[Apache-2.0](LICENSE)
