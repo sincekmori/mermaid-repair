@@ -32,7 +32,7 @@ Mermaid is yours to bring, as for mermaid-repair, which comes with this package.
 The diagram is shown as an `<img>`, whose size is set as a style and grows as the picture in it grows.
 
 ```ts
-import mermaid, { type RenderResult } from "mermaid";
+import mermaid from "mermaid";
 import { EASING, MOTION_MS, moving, streamDiagram } from "mermaid-stream";
 
 const picture = document.createElement("img");
@@ -40,7 +40,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const stream = streamDiagram({
   mermaid,
-  show(drawing: RenderResult, before) {
+  show(drawing, before) {
     if (drawing.svg === before?.svg) {
       return; // the same drawing again: the picture stays as it is
     }
@@ -84,7 +84,7 @@ The same drawing can come again, when the model has written no whole line since.
 | `repair`          | Instead of `mermaid` and `draw`: `(source, unfinished) => Promise<DiagramRepair>`, your own way to repair and draw, such as one that keeps what was drawn. |
 | `show`            | `(drawing, before) => void`: puts a drawing on the screen.                                                                                                 |
 | `pause`           | The least time a drawing is on show before the next one, in ms. 600 by default.                                                                            |
-| `svg`             | `(drawing) => string`: the SVG of a drawing, whose parts are counted. `drawing.svg` by default: pass it for a drawing that has none.                       |
+| `svg`             | `(drawing) => string`: the SVG of a drawing, whose parts are counted. `drawing.svg` by default, and asked for when a drawing has no `svg`.                 |
 
 ### The motion
 

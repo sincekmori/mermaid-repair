@@ -7,21 +7,22 @@
 // than falls behind. Each drawing is on show for a while before the next
 // takes its place: it is looked at meanwhile.
 
-import { type DiagramRepair, type Draw, type MermaidLike, repairDiagram } from "mermaid-repair";
+import {
+	type DiagramRepair,
+	type DrawOptions,
+	type RenderOptions,
+	repairDiagram,
+} from "mermaid-repair";
 
 import { PLAYED_MS } from "./motion.ts";
 
 /** A way to repair and draw a diagram. */
 type Repair<T> = (source: string, unfinished: boolean) => Promise<DiagramRepair<T>>;
 
-/** How a diagram is shown while it is written. */
-type StreamOptions<T> = (
-	| {
-			/** Mermaid, as `repairDiagram` takes it. */
-			mermaid: MermaidLike;
-			/** A drawing function of your own, as `repairDiagram` takes it. */
-			draw?: Draw<T>;
-	  }
+/** Where the drawings come from: Mermaid and a drawing function, as `repairDiagram` takes them, or a repair of your own. */
+type Source<T> =
+	| RenderOptions<T>
+	| DrawOptions<T>
 	| {
 			/**
 			 * Your own way to repair and draw a diagram, such as one that keeps
@@ -30,34 +31,44 @@ type StreamOptions<T> = (
 			 * yet; `finish` passes it on.
 			 */
 			repair: Repair<T>;
-	  }
-) & {
+	  };
+
+/** How the drawings are shown. */
+interface Shown<T> {
 	/** Puts a drawing on the screen. `before` is the drawing put there before it. */
 	show: (drawing: T, before: T | undefined) => void;
 	/** The least time a drawing is on show before the next one, in ms. 600 by default. */
 	pause?: number;
-	/**
-	 * The SVG of a drawing, whose parts are counted. By default `drawing.svg`,
-	 * where that is a string.
-	 */
-	svg?: (drawing: T) => string;
-};
+}
+
+/** The SVG whose parts are counted: Mermaid's own drawings carry it, and others say where it is. */
+type Counted<T> = T extends { svg: string }
+	? {
+			/** The SVG of a drawing, whose parts are counted. `drawing.svg` by default. */
+			svg?: (drawing: T) => string;
+		}
+	: {
+			/** The SVG of a drawing, whose parts are counted. */
+			svg: (drawing: T) => string;
+		};
+
+/** How a diagram is shown while it is written. */
+type StreamOptions<T> = Source<T> & Shown<T> & Counted<T>;
 
 /** The least time a drawing is on show by default, in ms. */
 const PAUSE_MS = 600;
 
 /** The repair the options ask for. */
-function repairWith<T>(options: StreamOptions<T>): Repair<T> {
+function repairWith<T>(options: Source<T>): Repair<T> {
 	if ("repair" in options) {
 		return options.repair;
 	}
-	const { mermaid, draw } = options;
-	if (draw === undefined) {
-		// Mermaid's own drawings, which `T` stands for on the caller's word.
-		return async (source, unfinished) =>
-			(await repairDiagram(source, { mermaid, unfinished })) as DiagramRepair<T>;
+	if (options.draw) {
+		const { mermaid, draw } = options;
+		return (source, unfinished) => repairDiagram(source, { mermaid, draw, unfinished });
 	}
-	return (source, unfinished) => repairDiagram(source, { mermaid, draw, unfinished });
+	const { mermaid } = options;
+	return (source, unfinished) => repairDiagram(source, { mermaid, unfinished });
 }
 
 /** The `svg` of a drawing such as Mermaid's own, if it has one. */

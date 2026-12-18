@@ -216,10 +216,7 @@ describe("with Mermaid", () => {
 		fakeTimers();
 		const draw = vi.fn((_source: string) => FIRST);
 		const show = vi.fn<Show>();
-		const mermaid = {
-			detectType: (): string => "flowchart-v2",
-			render: (): Promise<never> => Promise.reject(new Error("drawn by `draw`")),
-		};
+		const mermaid = { detectType: (): string => "flowchart-v2" };
 		const stream = streamDiagram({ mermaid, draw, show });
 		stream.write("flowchart TD\n\tA --> B\n\tB -");
 		await vi.advanceTimersByTimeAsync(0);

@@ -19,7 +19,7 @@ describe("streaming in a browser", () => {
 		const stream = streamDiagram({
 			mermaid,
 			pause: 0,
-			show(drawing: RenderResult, before) {
+			show(drawing, before) {
 				shown.push(shownAs(drawing, before));
 			},
 		});
