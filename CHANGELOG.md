@@ -1,5 +1,11 @@
 # mermaid-repair
 
+## 0.1.1
+
+### Patch Changes
+
+- dddd832: The README shows what is repaired as a diff for each kind of diagram.
+
 ## 0.1.0
 
 ### Minor Changes
