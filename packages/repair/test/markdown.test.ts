@@ -88,14 +88,25 @@ describe("the fence a diagram may lack", () => {
 	});
 
 	it.for([
+		["prose", "The plan has two steps.\n\n", "flowchart TD\n\tA"],
+		["prose and a directive", "The plan.\n\n", "%%{init: {}}%%\nflowchart TD\n\tA"],
+		["prose and front matter", "The plan.\n\n", "---\ntitle: Steps\n---\nflowchart TD\n\tA"],
+		["prose between two rules", "---\n\nThe plan.\n\n---\n\n", "flowchart TD\n\tA"],
+	])("is given to a diagram below %s, and to nothing above it", ([, above, source]) => {
+		expect(withFence(`${above}${source}`)).toBe(`${above}\`\`\`mermaid\n${source}`);
+	});
+
+	it.for([
 		["front matter that is not closed yet", "---\nconfig:\n  theme: forest\n"],
 		["front matter whose diagram has not begun yet", "---\nconfig:\n  theme: forest\n---\n"],
 		["front matter above prose", "---\ntitle: Plan\n---\nThe plan has two steps.\n"],
+		["a diagram right below a line of prose", "The plan:\nflowchart TD\n\tA"],
 		["prose", "A flowchart shows the steps.\nIt has two of them."],
 		["prose below a line that could begin a diagram", "flowchart TD\nis how a flowchart begins."],
-		["a first line alone", "flowchart TD"],
+		["a first line alone", "flowchart TD\n"],
 		["a text with a fence", fenced(SLIP)],
 		["a diagram with a fence below it", "flowchart TD\n\tA --> B\n\t```"],
+		["a diagram in a fence of tildes", "~~~\n\nflowchart TD\n\tA"],
 		["a text with a diagram and more", `${SLIP}\n\nThat is the flow.`],
 	])("is not given to %s", ([, text]) => {
 		expect(withFence(text)).toBe(text);
@@ -243,6 +254,12 @@ describe("repairing the diagrams of a Markdown text", () => {
 		await expect(repairMarkdown(`${SOUND}\n`, { mermaid })).resolves.toMatchObject({
 			markdown: fenced(SOUND),
 		});
+	});
+
+	it("gives a diagram below prose its fence and leaves the prose as it is", async () => {
+		const { markdown } = await repairMarkdown(`The plan (short):\n\n${SLIP}`, { mermaid });
+
+		expect(markdown).toBe(`The plan (short):\n\n${fenced(REPAIRED)}`);
 	});
 
 	it("gives a diagram's source with the line ends of Windows a fence with them too", async () => {

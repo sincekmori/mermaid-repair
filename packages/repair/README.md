@@ -115,9 +115,10 @@ A diagram that cannot be drawn stays as it is.
 `diagrams` holds what became of each diagram, as `repairDiagram` hands it back, in the order they stand in the text.
 To show the text, show `diagrams[i].drawing` for its Mermaid block number `i`: there is nothing to draw again.
 
-Models leave the fence out at times, when a diagram is all that was asked for.
-A text that is nothing but a diagram's source gets its fence, if Mermaid draws it.
-Front matter, directives such as `%%{init: …}%%`, comments and empty lines may stand above the diagram's first line.
+Models leave the fence out at times.
+A diagram without one gets its fence, if Mermaid draws it, where the text ends in the diagram and has no other fence.
+Above it the text may say something else, down to an empty line; below it there is nothing more.
+Front matter, directives such as `%%{init: …}%%`, comments and empty lines may stand above the diagram's first line, and the lines below that one are indented.
 
 `repairMarkdown` takes the options of `repairDiagram`, `draw` included.
 

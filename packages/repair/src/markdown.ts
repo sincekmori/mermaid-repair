@@ -14,24 +14,38 @@ import {
 } from "./diagram.ts";
 import { contentOf } from "./mend.ts";
 
-/**
- * A text that is a diagram's source and nothing else, without the fence that
- * would say so: models leave it out at times, when a diagram is all that was
- * asked for. Every line below the first is indented — prose would not be.
- * What may stand above the first line is left out of it: see `PREAMBLE`.
- */
-const BARE_DIAGRAM =
-	/^(?:(?:graph|flowchart) +(?:TB|TD|BT|RL|LR)\b.*|(?:sequence|class|state|er)Diagram(?:-v2)?|quadrantChart|gantt|mindmap|timeline|journey|gitGraph:?|pie(?: showData)?(?: title .*)?|xychart(?:-beta)?(?: horizontal)?) *\r?\n(?:[ \t].*(?:\r?\n|$)|\r?\n)*$/u;
+/** The first line of a diagram, which names its kind. */
+const FIRST_LINE =
+	/(?:(?:graph|flowchart) +(?:TB|TD|BT|RL|LR)\b.*|(?:sequence|class|state|er)Diagram(?:-v2)?|quadrantChart|gantt|mindmap|timeline|journey|gitGraph:?|pie(?: showData)?(?: title .*)?|xychart(?:-beta)?(?: horizontal)?) *\r?\n/u;
 
 /**
- * What may stand above a diagram's first line and say how it is drawn: front
- * matter between two `---` lines, then lines of `%%`, such as a directive
- * `%%{init: …}%%` or a comment, and empty lines. Front matter that is not
- * closed yet says nothing: the text is not known to be a diagram before its
- * first line comes.
+ * Front matter as Mermaid reads it, by the keys it knows. Mermaid draws a
+ * diagram below any text between two `---` lines and drops that text without a
+ * word, so prose between two rules must not be taken for it.
  */
-const PREAMBLE =
-	/^(?:---[ \t]*\r?\n(?:(?!---[ \t]*\r?\n).*\r?\n)*---[ \t]*\r?\n)?(?:%%.*\r?\n|[ \t]*\r?\n)*/u;
+const FRONT_MATTER =
+	/---[ \t]*\r?\n(?:title|config|displayMode):.*\r?\n(?:(?:(?:title|config|displayMode):|[ \t]).*\r?\n|\r?\n)*---[ \t]*\r?\n/u;
+
+/**
+ * A diagram's source without the fence that would say so: models leave it out
+ * at times. It begins the text or stands below an empty line, and reaches to
+ * the end of the text. Above its first line it may have front matter, lines of
+ * `%%`, such as a directive `%%{init: …}%%` or a comment, and empty lines.
+ * Every line below the first is indented, and there is one — prose would not be.
+ */
+const BARE_DIAGRAM = new RegExp(
+	[
+		String.raw`(?<=^|(?:^|\n)[ \t]*\r?\n)(?=\S)`,
+		`(?:${FRONT_MATTER.source})?`,
+		String.raw`(?:(?:%%.*|[ \t]*)\r?\n)*`,
+		FIRST_LINE.source,
+		String.raw`(?:[ \t]*\r?\n)*[ \t]+\S.*(?:\r?\n(?:[ \t].*)?)*$`,
+	].join(""),
+	"u",
+);
+
+/** A fence, or what may be one: a text with a fence says itself what is a diagram. */
+const FENCE = /```|^ {0,3}~~~/mu;
 
 /** The line end of a text: Windows's, or the one of everywhere else. */
 function lineEndOf(text: string): string {
@@ -39,12 +53,14 @@ function lineEndOf(text: string): string {
 }
 
 /**
- * The text with the fence it may lack. One that is never closed reaches to the
- * end of the text, so this holds for a text that is still being written, too.
+ * The text with the fence its diagram may lack. One that is never closed
+ * reaches to the end of the text, so this holds for a text that is still being
+ * written, too.
  */
 function withFence(text: string): string {
-	const bare = BARE_DIAGRAM.test(text.replace(PREAMBLE, "")) && !text.includes("```");
-	return bare ? `\`\`\`mermaid${lineEndOf(text)}${text}` : text;
+	return FENCE.test(text)
+		? text
+		: text.replace(BARE_DIAGRAM, (diagram) => `\`\`\`mermaid${lineEndOf(text)}${diagram}`);
 }
 
 /** Repairing each diagram with a function of the caller's own, such as one that keeps what it has drawn. */
